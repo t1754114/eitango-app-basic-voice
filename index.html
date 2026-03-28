@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>えいたんごアプリ Basic版</title>
+  <style>
+    body {
+      margin: 0;
+      font-family: sans-serif;
+      background: #f5f7fb;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    .card {
+      background: white;
+      width: 92%;
+      max-width: 560px;
+      border-radius: 16px;
+      padding: 24px;
+      text-align: center;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+    }
+    .title {
+      font-size: 26px;
+      font-weight: bold;
+      margin-bottom: 16px;
+    }
+    .subtitle {
+      font-size: 16px;
+      color: #666;
+      margin-bottom: 20px;
+    }
+    .menu, .buttons, .choices {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .category {
+      display: inline-block;
+      font-size: 14px;
+      background: #e8eefc;
+      padding: 6px 12px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+    .word {
+      font-size: 40px;
+      font-weight: bold;
+      margin: 16px 0 10px;
+      word-break: break-word;
+    }
+    .meaning {
+      font-size: 26px;
+      color: #333;
+      margin-bottom: 20px;
+    }
+    .counter, .question-count {
+      margin-bottom: 10px;
+      font-size: 16px;
+      color: #666;
+    }
+    .category-list {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+      margin-bottom: 16px;
+      max-height: 52vh;
+      overflow-y: auto;
+    }
+    button {
+      font-size: 18px;
+      padding: 14px;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      -webkit-appearance: none;
+      appearance: none;
+    }
+    .primary { background: #4f8ef7; color: white; }
+    .success { background: #34c759; color: white; }
+    .secondary { background: #999; color: white; }
+    .choice-btn { background: #e8eefc; color: #000; }
+    .category-btn { background: #eef3ff; color: #111; text-align: left; }
+    .correct { background: #34c759 !important; color: white !important; }
+    .wrong { background: #ff3b30 !important; color: white !important; }
+    .result {
+      font-size: 30px;
+      margin: 20px 0 24px;
+      font-weight: bold;
+    }
+    .small {
+      font-size: 14px;
+      color: #666;
+    }
+    .hidden { display: none; }
+    .quiz-audio-btn {
+      margin-bottom: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div id="homeScreen">
+      <div class="title">えいたんごアプリ</div>
+      <div class="subtitle">カテゴリをえらんで、カードかクイズをはじめます</div>
+      <div class="small" id="totalInfo"></div>
+      <div style="height:12px;"></div>
+      <div id="homeCategories" class="category-list"></div>
+      <div class="buttons">
+        <button type="button" class="primary" onclick="startSelectedCategoryCard()">ことばをおぼえる</button>
+        <button type="button" class="success" onclick="startSelectedCategoryQuiz()">クイズをする</button>
+      </div>
+    </div>
+
+    <div id="cardScreen" class="hidden">
+      <div class="title">えいたんごカード</div>
+      <div id="cardCategory" class="category"></div>
+      <div id="cardWord" class="word"></div>
+      <div id="cardMeaning" class="meaning"></div>
+      <div class="buttons">
+        <button type="button" class="primary" onclick="speakCurrentWord()">🔊 はつおんをきく</button>
+        <button type="button" class="success" onclick="nextCard()">つぎへ</button>
+        <button type="button" class="secondary" onclick="goHome()">もどる</button>
+      </div>
+      <div id="cardCounter" class="counter"></div>
+    </div>
+
+    <div id="quizScreen" class="hidden">
+      <div id="quizArea">
+        <div class="title">えいたんごクイズ</div>
+        <div id="quizCategory" class="category"></div>
+        <div id="quizCount" class="question-count"></div>
+        <div id="quizWord" class="word"></div>
+        <button type="button" class="primary quiz-audio-btn" onclick="speakQuizWord()">🔊 はつおんをきく</button>
+        <div id="quizChoices" class="choices"></div>
+        <div class="buttons" style="margin-top:12px;">
+          <button type="button" class="secondary" onclick="goHome()">もどる</button>
+        </div>
+      </div>
+
+      <div id="quizResultArea" class="hidden">
+        <div class="title">けっか</div>
+        <div id="quizScore" class="result"></div>
+        <div class="buttons">
+          <button type="button" class="primary" onclick="restartQuiz()">もういちど</button>
+          <button type="button" class="secondary" onclick="goHome()">トップにもどる</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    var categories = [{"id": "basic", "label": "あいさつ・会話の基本", "words": [["hello", "こんにちは"], ["good morning", "おはよう"], ["goodbye", "さようなら"], ["see you", "またね"], ["thank you", "ありがとう"], ["you're welcome", "どういたしまして"], ["sorry", "ごめんなさい"], ["excuse me", "すみません"], ["please", "おねがいします"], ["yes", "はい"], ["no", "いいえ"], ["my", "わたしの"], ["your", "あなたの"], ["name", "名前"], ["friend", "ともだち"], ["teacher", "先生"], ["I", "わたしは"], ["you", "あなたは"], ["this", "これ"], ["that", "あれ"], ["what", "なに"], ["where", "どこ"], ["how", "どう"], ["like", "好き"], ["can", "できる"], ["have", "もっている"], ["do", "する"], ["good", "よい"], ["today", "きょう"], ["question", "しつもん"]]}, {"id": "school", "label": "学校・教室", "words": [["school", "学校"], ["classroom", "教室"], ["library", "図書室"], ["gym", "体育館"], ["playground", "校庭"], ["desk", "机"], ["chair", "いす"], ["bag", "かばん"], ["book", "本"], ["notebook", "ノート"], ["pen", "ペン"], ["pencil", "えんぴつ"], ["eraser", "消しゴム"], ["ruler", "定規"], ["scissors", "はさみ"], ["computer", "コンピュータ"], ["tablet", "タブレット"], ["clock", "時計"], ["homework", "宿題"], ["test", "テスト"], ["quiz", "クイズ"], ["lesson", "授業"], ["blackboard", "黒板"], ["textbook", "教科書"], ["seat", "席"], ["English", "英語"], ["Japanese", "国語"], ["math", "算数"], ["science", "理科"], ["music", "音楽"]]}, {"id": "time_calendar", "label": "数・時間・カレンダー", "words": [["one", "1"], ["two", "2"], ["three", "3"], ["four", "4"], ["five", "5"], ["six", "6"], ["seven", "7"], ["eight", "8"], ["nine", "9"], ["ten", "10"], ["eleven", "11"], ["twelve", "12"], ["thirteen", "13"], ["fourteen", "14"], ["fifteen", "15"], ["sixteen", "16"], ["seventeen", "17"], ["eighteen", "18"], ["nineteen", "19"], ["twenty", "20"], ["Monday", "月曜日"], ["Tuesday", "火曜日"], ["Wednesday", "水曜日"], ["Thursday", "木曜日"], ["Friday", "金曜日"], ["Saturday", "土曜日"], ["Sunday", "日曜日"], ["morning", "朝"], ["birthday", "たんじょう日"], ["time", "時間"]]}, {"id": "food_shopping", "label": "食べ物・買い物", "words": [["apple", "りんご"], ["banana", "バナナ"], ["orange", "オレンジ"], ["grape", "ぶどう"], ["fruit", "くだもの"], ["vegetable", "やさい"], ["tomato", "トマト"], ["potato", "じゃがいも"], ["carrot", "にんじん"], ["rice", "ごはん"], ["bread", "パン"], ["pizza", "ピザ"], ["salad", "サラダ"], ["egg", "たまご"], ["cheese", "チーズ"], ["meat", "肉"], ["milk", "ぎゅうにゅう"], ["water", "水"], ["juice", "ジュース"], ["ice cream", "アイスクリーム"], ["cake", "ケーキ"], ["breakfast", "朝ごはん"], ["lunch", "昼ごはん"], ["dinner", "夕ごはん"], ["plate", "皿"], ["cup", "カップ"], ["fork", "フォーク"], ["spoon", "スプーン"], ["shop", "店"], ["money", "お金"]]}, {"id": "family_people", "label": "家族・人・まち", "words": [["family", "家族"], ["father", "父"], ["mother", "母"], ["brother", "兄弟"], ["sister", "姉妹"], ["grandfather", "祖父"], ["grandmother", "祖母"], ["people", "人々"], ["man", "男の人"], ["woman", "女の人"], ["boy", "男の子"], ["girl", "女の子"], ["doctor", "医者"], ["nurse", "看護師"], ["farmer", "農家"], ["police officer", "警察官"], ["firefighter", "消防士"], ["town", "町"], ["city", "市"], ["country", "国"], ["Japan", "日本"], ["world", "世界"], ["home", "家"], ["room", "部屋"], ["park", "公園"], ["station", "駅"], ["hospital", "病院"], ["party", "パーティー"], ["present", "プレゼント"], ["kind", "親切な"]]}, {"id": "nature_animals", "label": "自然・動物・天気", "words": [["sun", "太陽"], ["moon", "月"], ["star", "星"], ["sky", "空"], ["rain", "雨"], ["snow", "雪"], ["wind", "風"], ["weather", "天気"], ["sea", "海"], ["river", "川"], ["mountain", "山"], ["tree", "木"], ["flower", "花"], ["hot", "暑い"], ["cold", "寒い"], ["sunny", "晴れの"], ["cloudy", "くもりの"], ["rainy", "雨の"], ["dog", "犬"], ["cat", "ねこ"], ["bird", "鳥"], ["fish", "魚"], ["rabbit", "うさぎ"], ["bear", "くま"], ["horse", "馬"], ["cow", "牛"], ["monkey", "さる"], ["elephant", "ぞう"], ["zoo", "動物園"], ["pet", "ペット"]]}, {"id": "actions_hobbies", "label": "動作・趣味・ようす", "words": [["play", "遊ぶ"], ["run", "走る"], ["walk", "歩く"], ["jump", "とぶ"], ["swim", "泳ぐ"], ["dance", "おどる"], ["sing", "歌う"], ["draw", "絵をかく"], ["read", "読む"], ["write", "書く"], ["watch", "見る"], ["listen", "聞く"], ["talk", "話す"], ["give", "あげる"], ["take", "取る"], ["come", "来る"], ["go", "行く"], ["help", "手伝う"], ["open", "開ける"], ["close", "閉める"], ["study", "勉強する"], ["make", "作る"], ["ride", "乗る"], ["eat", "食べる"], ["drink", "飲む"], ["buy", "買う"], ["beautiful", "美しい"], ["cute", "かわいい"], ["big", "大きい"], ["small", "小さい"]]}];
+    var words = [{"id": "basic-001", "word": "hello", "meaning": "こんにちは", "category": "basic", "categoryLabel": "あいさつ・会話の基本"}, {"id": "basic-002", "word": "good morning", "meaning": "おはよう", "category": "basic", "categoryLabel": "あいさつ・会話の基本"}, {"id": "basic-003", "word": "goodbye", "meaning": "さようなら", "category": "basic", "categoryLabel": "あいさつ・会話の基本"}, {"id": "basic-004", "word": "see you", "meaning": "またね", "category": "basic", "categoryLabel": "あいさつ・会話の基本"}, {"id": "basic-005", "word": "thank you", "meaning": "ありがとう", "category": "basic", "categoryLabel": "あいさつ・会話の基本"}, {"id": "basic-006", "word": "you're welcome", "meaning": "どういたしまして", "category": "basic", "categoryLabel": "あいさつ・会話の基本"}, {"id": "basic-007", "word": "sorry", "meaning": "ごめんなさい", "category": "basic", "categoryLabel": "あいさつ・会話の基本"}, {"id": "basic-008", "word": "excuse me", "meaning": "すみません", "category": "basic", "categoryLabel": "あいさつ・会話の基本"}, {"id": "basic-009", "word": "please", "meaning": "おねがいします", "category": "basic", "categoryLabel": "あいさつ・会話の基本"}, {"id": "basic-010", "word": "yes", "meaning": "はい", "category": "basic", "categoryLabel": "あいさつ・会話の基本"}, {"id": "basic-011", "word": "no", "meaning": "いいえ", "category": "basic", "categoryLabel": "あいさつ・会話の基本"}, {"id": "basic-012", "word": "my", "meaning": "わたしの", "category": "basic", "categoryLabel": "あいさつ・会話の基本"}, {"id": "basic-013", "word": "your", "meaning": "あなたの", "category": "basic", "categoryLabel": "あいさつ・会話の基本"}, {"id": "basic-014", "word": "name", "meaning": "名前", "category": "basic", "categoryLabel": "あいさつ・会話の基本"}, {"id": "basic-015", "word": "friend", "meaning": "ともだち", "category": "basic", "categoryLabel": "あいさつ・会話の基本"}, {"id": "basic-016", "word": "teacher", "meaning": "先生", "category": "basic", "categoryLabel": "あいさつ・会話の基本"}, {"id": "basic-017", "word": "I", "meaning": "わたしは", "category": "basic", "categoryLabel": "あいさつ・会話の基本"}, {"id": "basic-018", "word": "you", "meaning": "あなたは", "category": "basic", "categoryLabel": "あいさつ・会話の基本"}, {"id": "basic-019", "word": "this", "meaning": "これ", "category": "basic", "categoryLabel": "あいさつ・会話の基本"}, {"id": "basic-020", "word": "that", "meaning": "あれ", "category": "basic", "categoryLabel": "あいさつ・会話の基本"}, {"id": "basic-021", "word": "what", "meaning": "なに", "category": "basic", "categoryLabel": "あいさつ・会話の基本"}, {"id": "basic-022", "word": "where", "meaning": "どこ", "category": "basic", "categoryLabel": "あいさつ・会話の基本"}, {"id": "basic-023", "word": "how", "meaning": "どう", "category": "basic", "categoryLabel": "あいさつ・会話の基本"}, {"id": "basic-024", "word": "like", "meaning": "好き", "category": "basic", "categoryLabel": "あいさつ・会話の基本"}, {"id": "basic-025", "word": "can", "meaning": "できる", "category": "basic", "categoryLabel": "あいさつ・会話の基本"}, {"id": "basic-026", "word": "have", "meaning": "もっている", "category": "basic", "categoryLabel": "あいさつ・会話の基本"}, {"id": "basic-027", "word": "do", "meaning": "する", "category": "basic", "categoryLabel": "あいさつ・会話の基本"}, {"id": "basic-028", "word": "good", "meaning": "よい", "category": "basic", "categoryLabel": "あいさつ・会話の基本"}, {"id": "basic-029", "word": "today", "meaning": "きょう", "category": "basic", "categoryLabel": "あいさつ・会話の基本"}, {"id": "basic-030", "word": "question", "meaning": "しつもん", "category": "basic", "categoryLabel": "あいさつ・会話の基本"}, {"id": "school-001", "word": "school", "meaning": "学校", "category": "school", "categoryLabel": "学校・教室"}, {"id": "school-002", "word": "classroom", "meaning": "教室", "category": "school", "categoryLabel": "学校・教室"}, {"id": "school-003", "word": "library", "meaning": "図書室", "category": "school", "categoryLabel": "学校・教室"}, {"id": "school-004", "word": "gym", "meaning": "体育館", "category": "school", "categoryLabel": "学校・教室"}, {"id": "school-005", "word": "playground", "meaning": "校庭", "category": "school", "categoryLabel": "学校・教室"}, {"id": "school-006", "word": "desk", "meaning": "机", "category": "school", "categoryLabel": "学校・教室"}, {"id": "school-007", "word": "chair", "meaning": "いす", "category": "school", "categoryLabel": "学校・教室"}, {"id": "school-008", "word": "bag", "meaning": "かばん", "category": "school", "categoryLabel": "学校・教室"}, {"id": "school-009", "word": "book", "meaning": "本", "category": "school", "categoryLabel": "学校・教室"}, {"id": "school-010", "word": "notebook", "meaning": "ノート", "category": "school", "categoryLabel": "学校・教室"}, {"id": "school-011", "word": "pen", "meaning": "ペン", "category": "school", "categoryLabel": "学校・教室"}, {"id": "school-012", "word": "pencil", "meaning": "えんぴつ", "category": "school", "categoryLabel": "学校・教室"}, {"id": "school-013", "word": "eraser", "meaning": "消しゴム", "category": "school", "categoryLabel": "学校・教室"}, {"id": "school-014", "word": "ruler", "meaning": "定規", "category": "school", "categoryLabel": "学校・教室"}, {"id": "school-015", "word": "scissors", "meaning": "はさみ", "category": "school", "categoryLabel": "学校・教室"}, {"id": "school-016", "word": "computer", "meaning": "コンピュータ", "category": "school", "categoryLabel": "学校・教室"}, {"id": "school-017", "word": "tablet", "meaning": "タブレット", "category": "school", "categoryLabel": "学校・教室"}, {"id": "school-018", "word": "clock", "meaning": "時計", "category": "school", "categoryLabel": "学校・教室"}, {"id": "school-019", "word": "homework", "meaning": "宿題", "category": "school", "categoryLabel": "学校・教室"}, {"id": "school-020", "word": "test", "meaning": "テスト", "category": "school", "categoryLabel": "学校・教室"}, {"id": "school-021", "word": "quiz", "meaning": "クイズ", "category": "school", "categoryLabel": "学校・教室"}, {"id": "school-022", "word": "lesson", "meaning": "授業", "category": "school", "categoryLabel": "学校・教室"}, {"id": "school-023", "word": "blackboard", "meaning": "黒板", "category": "school", "categoryLabel": "学校・教室"}, {"id": "school-024", "word": "textbook", "meaning": "教科書", "category": "school", "categoryLabel": "学校・教室"}, {"id": "school-025", "word": "seat", "meaning": "席", "category": "school", "categoryLabel": "学校・教室"}, {"id": "school-026", "word": "English", "meaning": "英語", "category": "school", "categoryLabel": "学校・教室"}, {"id": "school-027", "word": "Japanese", "meaning": "国語", "category": "school", "categoryLabel": "学校・教室"}, {"id": "school-028", "word": "math", "meaning": "算数", "category": "school", "categoryLabel": "学校・教室"}, {"id": "school-029", "word": "science", "meaning": "理科", "category": "school", "categoryLabel": "学校・教室"}, {"id": "school-030", "word": "music", "meaning": "音楽", "category": "school", "categoryLabel": "学校・教室"}, {"id": "time_calendar-001", "word": "one", "meaning": "1", "category": "time_calendar", "categoryLabel": "数・時間・カレンダー"}, {"id": "time_calendar-002", "word": "two", "meaning": "2", "category": "time_calendar", "categoryLabel": "数・時間・カレンダー"}, {"id": "time_calendar-003", "word": "three", "meaning": "3", "category": "time_calendar", "categoryLabel": "数・時間・カレンダー"}, {"id": "time_calendar-004", "word": "four", "meaning": "4", "category": "time_calendar", "categoryLabel": "数・時間・カレンダー"}, {"id": "time_calendar-005", "word": "five", "meaning": "5", "category": "time_calendar", "categoryLabel": "数・時間・カレンダー"}, {"id": "time_calendar-006", "word": "six", "meaning": "6", "category": "time_calendar", "categoryLabel": "数・時間・カレンダー"}, {"id": "time_calendar-007", "word": "seven", "meaning": "7", "category": "time_calendar", "categoryLabel": "数・時間・カレンダー"}, {"id": "time_calendar-008", "word": "eight", "meaning": "8", "category": "time_calendar", "categoryLabel": "数・時間・カレンダー"}, {"id": "time_calendar-009", "word": "nine", "meaning": "9", "category": "time_calendar", "categoryLabel": "数・時間・カレンダー"}, {"id": "time_calendar-010", "word": "ten", "meaning": "10", "category": "time_calendar", "categoryLabel": "数・時間・カレンダー"}, {"id": "time_calendar-011", "word": "eleven", "meaning": "11", "category": "time_calendar", "categoryLabel": "数・時間・カレンダー"}, {"id": "time_calendar-012", "word": "twelve", "meaning": "12", "category": "time_calendar", "categoryLabel": "数・時間・カレンダー"}, {"id": "time_calendar-013", "word": "thirteen", "meaning": "13", "category": "time_calendar", "categoryLabel": "数・時間・カレンダー"}, {"id": "time_calendar-014", "word": "fourteen", "meaning": "14", "category": "time_calendar", "categoryLabel": "数・時間・カレンダー"}, {"id": "time_calendar-015", "word": "fifteen", "meaning": "15", "category": "time_calendar", "categoryLabel": "数・時間・カレンダー"}, {"id": "time_calendar-016", "word": "sixteen", "meaning": "16", "category": "time_calendar", "categoryLabel": "数・時間・カレンダー"}, {"id": "time_calendar-017", "word": "seventeen", "meaning": "17", "category": "time_calendar", "categoryLabel": "数・時間・カレンダー"}, {"id": "time_calendar-018", "word": "eighteen", "meaning": "18", "category": "time_calendar", "categoryLabel": "数・時間・カレンダー"}, {"id": "time_calendar-019", "word": "nineteen", "meaning": "19", "category": "time_calendar", "categoryLabel": "数・時間・カレンダー"}, {"id": "time_calendar-020", "word": "twenty", "meaning": "20", "category": "time_calendar", "categoryLabel": "数・時間・カレンダー"}, {"id": "time_calendar-021", "word": "Monday", "meaning": "月曜日", "category": "time_calendar", "categoryLabel": "数・時間・カレンダー"}, {"id": "time_calendar-022", "word": "Tuesday", "meaning": "火曜日", "category": "time_calendar", "categoryLabel": "数・時間・カレンダー"}, {"id": "time_calendar-023", "word": "Wednesday", "meaning": "水曜日", "category": "time_calendar", "categoryLabel": "数・時間・カレンダー"}, {"id": "time_calendar-024", "word": "Thursday", "meaning": "木曜日", "category": "time_calendar", "categoryLabel": "数・時間・カレンダー"}, {"id": "time_calendar-025", "word": "Friday", "meaning": "金曜日", "category": "time_calendar", "categoryLabel": "数・時間・カレンダー"}, {"id": "time_calendar-026", "word": "Saturday", "meaning": "土曜日", "category": "time_calendar", "categoryLabel": "数・時間・カレンダー"}, {"id": "time_calendar-027", "word": "Sunday", "meaning": "日曜日", "category": "time_calendar", "categoryLabel": "数・時間・カレンダー"}, {"id": "time_calendar-028", "word": "morning", "meaning": "朝", "category": "time_calendar", "categoryLabel": "数・時間・カレンダー"}, {"id": "time_calendar-029", "word": "birthday", "meaning": "たんじょう日", "category": "time_calendar", "categoryLabel": "数・時間・カレンダー"}, {"id": "time_calendar-030", "word": "time", "meaning": "時間", "category": "time_calendar", "categoryLabel": "数・時間・カレンダー"}, {"id": "food_shopping-001", "word": "apple", "meaning": "りんご", "category": "food_shopping", "categoryLabel": "食べ物・買い物"}, {"id": "food_shopping-002", "word": "banana", "meaning": "バナナ", "category": "food_shopping", "categoryLabel": "食べ物・買い物"}, {"id": "food_shopping-003", "word": "orange", "meaning": "オレンジ", "category": "food_shopping", "categoryLabel": "食べ物・買い物"}, {"id": "food_shopping-004", "word": "grape", "meaning": "ぶどう", "category": "food_shopping", "categoryLabel": "食べ物・買い物"}, {"id": "food_shopping-005", "word": "fruit", "meaning": "くだもの", "category": "food_shopping", "categoryLabel": "食べ物・買い物"}, {"id": "food_shopping-006", "word": "vegetable", "meaning": "やさい", "category": "food_shopping", "categoryLabel": "食べ物・買い物"}, {"id": "food_shopping-007", "word": "tomato", "meaning": "トマト", "category": "food_shopping", "categoryLabel": "食べ物・買い物"}, {"id": "food_shopping-008", "word": "potato", "meaning": "じゃがいも", "category": "food_shopping", "categoryLabel": "食べ物・買い物"}, {"id": "food_shopping-009", "word": "carrot", "meaning": "にんじん", "category": "food_shopping", "categoryLabel": "食べ物・買い物"}, {"id": "food_shopping-010", "word": "rice", "meaning": "ごはん", "category": "food_shopping", "categoryLabel": "食べ物・買い物"}, {"id": "food_shopping-011", "word": "bread", "meaning": "パン", "category": "food_shopping", "categoryLabel": "食べ物・買い物"}, {"id": "food_shopping-012", "word": "pizza", "meaning": "ピザ", "category": "food_shopping", "categoryLabel": "食べ物・買い物"}, {"id": "food_shopping-013", "word": "salad", "meaning": "サラダ", "category": "food_shopping", "categoryLabel": "食べ物・買い物"}, {"id": "food_shopping-014", "word": "egg", "meaning": "たまご", "category": "food_shopping", "categoryLabel": "食べ物・買い物"}, {"id": "food_shopping-015", "word": "cheese", "meaning": "チーズ", "category": "food_shopping", "categoryLabel": "食べ物・買い物"}, {"id": "food_shopping-016", "word": "meat", "meaning": "肉", "category": "food_shopping", "categoryLabel": "食べ物・買い物"}, {"id": "food_shopping-017", "word": "milk", "meaning": "ぎゅうにゅう", "category": "food_shopping", "categoryLabel": "食べ物・買い物"}, {"id": "food_shopping-018", "word": "water", "meaning": "水", "category": "food_shopping", "categoryLabel": "食べ物・買い物"}, {"id": "food_shopping-019", "word": "juice", "meaning": "ジュース", "category": "food_shopping", "categoryLabel": "食べ物・買い物"}, {"id": "food_shopping-020", "word": "ice cream", "meaning": "アイスクリーム", "category": "food_shopping", "categoryLabel": "食べ物・買い物"}, {"id": "food_shopping-021", "word": "cake", "meaning": "ケーキ", "category": "food_shopping", "categoryLabel": "食べ物・買い物"}, {"id": "food_shopping-022", "word": "breakfast", "meaning": "朝ごはん", "category": "food_shopping", "categoryLabel": "食べ物・買い物"}, {"id": "food_shopping-023", "word": "lunch", "meaning": "昼ごはん", "category": "food_shopping", "categoryLabel": "食べ物・買い物"}, {"id": "food_shopping-024", "word": "dinner", "meaning": "夕ごはん", "category": "food_shopping", "categoryLabel": "食べ物・買い物"}, {"id": "food_shopping-025", "word": "plate", "meaning": "皿", "category": "food_shopping", "categoryLabel": "食べ物・買い物"}, {"id": "food_shopping-026", "word": "cup", "meaning": "カップ", "category": "food_shopping", "categoryLabel": "食べ物・買い物"}, {"id": "food_shopping-027", "word": "fork", "meaning": "フォーク", "category": "food_shopping", "categoryLabel": "食べ物・買い物"}, {"id": "food_shopping-028", "word": "spoon", "meaning": "スプーン", "category": "food_shopping", "categoryLabel": "食べ物・買い物"}, {"id": "food_shopping-029", "word": "shop", "meaning": "店", "category": "food_shopping", "categoryLabel": "食べ物・買い物"}, {"id": "food_shopping-030", "word": "money", "meaning": "お金", "category": "food_shopping", "categoryLabel": "食べ物・買い物"}, {"id": "family_people-001", "word": "family", "meaning": "家族", "category": "family_people", "categoryLabel": "家族・人・まち"}, {"id": "family_people-002", "word": "father", "meaning": "父", "category": "family_people", "categoryLabel": "家族・人・まち"}, {"id": "family_people-003", "word": "mother", "meaning": "母", "category": "family_people", "categoryLabel": "家族・人・まち"}, {"id": "family_people-004", "word": "brother", "meaning": "兄弟", "category": "family_people", "categoryLabel": "家族・人・まち"}, {"id": "family_people-005", "word": "sister", "meaning": "姉妹", "category": "family_people", "categoryLabel": "家族・人・まち"}, {"id": "family_people-006", "word": "grandfather", "meaning": "祖父", "category": "family_people", "categoryLabel": "家族・人・まち"}, {"id": "family_people-007", "word": "grandmother", "meaning": "祖母", "category": "family_people", "categoryLabel": "家族・人・まち"}, {"id": "family_people-008", "word": "people", "meaning": "人々", "category": "family_people", "categoryLabel": "家族・人・まち"}, {"id": "family_people-009", "word": "man", "meaning": "男の人", "category": "family_people", "categoryLabel": "家族・人・まち"}, {"id": "family_people-010", "word": "woman", "meaning": "女の人", "category": "family_people", "categoryLabel": "家族・人・まち"}, {"id": "family_people-011", "word": "boy", "meaning": "男の子", "category": "family_people", "categoryLabel": "家族・人・まち"}, {"id": "family_people-012", "word": "girl", "meaning": "女の子", "category": "family_people", "categoryLabel": "家族・人・まち"}, {"id": "family_people-013", "word": "doctor", "meaning": "医者", "category": "family_people", "categoryLabel": "家族・人・まち"}, {"id": "family_people-014", "word": "nurse", "meaning": "看護師", "category": "family_people", "categoryLabel": "家族・人・まち"}, {"id": "family_people-015", "word": "farmer", "meaning": "農家", "category": "family_people", "categoryLabel": "家族・人・まち"}, {"id": "family_people-016", "word": "police officer", "meaning": "警察官", "category": "family_people", "categoryLabel": "家族・人・まち"}, {"id": "family_people-017", "word": "firefighter", "meaning": "消防士", "category": "family_people", "categoryLabel": "家族・人・まち"}, {"id": "family_people-018", "word": "town", "meaning": "町", "category": "family_people", "categoryLabel": "家族・人・まち"}, {"id": "family_people-019", "word": "city", "meaning": "市", "category": "family_people", "categoryLabel": "家族・人・まち"}, {"id": "family_people-020", "word": "country", "meaning": "国", "category": "family_people", "categoryLabel": "家族・人・まち"}, {"id": "family_people-021", "word": "Japan", "meaning": "日本", "category": "family_people", "categoryLabel": "家族・人・まち"}, {"id": "family_people-022", "word": "world", "meaning": "世界", "category": "family_people", "categoryLabel": "家族・人・まち"}, {"id": "family_people-023", "word": "home", "meaning": "家", "category": "family_people", "categoryLabel": "家族・人・まち"}, {"id": "family_people-024", "word": "room", "meaning": "部屋", "category": "family_people", "categoryLabel": "家族・人・まち"}, {"id": "family_people-025", "word": "park", "meaning": "公園", "category": "family_people", "categoryLabel": "家族・人・まち"}, {"id": "family_people-026", "word": "station", "meaning": "駅", "category": "family_people", "categoryLabel": "家族・人・まち"}, {"id": "family_people-027", "word": "hospital", "meaning": "病院", "category": "family_people", "categoryLabel": "家族・人・まち"}, {"id": "family_people-028", "word": "party", "meaning": "パーティー", "category": "family_people", "categoryLabel": "家族・人・まち"}, {"id": "family_people-029", "word": "present", "meaning": "プレゼント", "category": "family_people", "categoryLabel": "家族・人・まち"}, {"id": "family_people-030", "word": "kind", "meaning": "親切な", "category": "family_people", "categoryLabel": "家族・人・まち"}, {"id": "nature_animals-001", "word": "sun", "meaning": "太陽", "category": "nature_animals", "categoryLabel": "自然・動物・天気"}, {"id": "nature_animals-002", "word": "moon", "meaning": "月", "category": "nature_animals", "categoryLabel": "自然・動物・天気"}, {"id": "nature_animals-003", "word": "star", "meaning": "星", "category": "nature_animals", "categoryLabel": "自然・動物・天気"}, {"id": "nature_animals-004", "word": "sky", "meaning": "空", "category": "nature_animals", "categoryLabel": "自然・動物・天気"}, {"id": "nature_animals-005", "word": "rain", "meaning": "雨", "category": "nature_animals", "categoryLabel": "自然・動物・天気"}, {"id": "nature_animals-006", "word": "snow", "meaning": "雪", "category": "nature_animals", "categoryLabel": "自然・動物・天気"}, {"id": "nature_animals-007", "word": "wind", "meaning": "風", "category": "nature_animals", "categoryLabel": "自然・動物・天気"}, {"id": "nature_animals-008", "word": "weather", "meaning": "天気", "category": "nature_animals", "categoryLabel": "自然・動物・天気"}, {"id": "nature_animals-009", "word": "sea", "meaning": "海", "category": "nature_animals", "categoryLabel": "自然・動物・天気"}, {"id": "nature_animals-010", "word": "river", "meaning": "川", "category": "nature_animals", "categoryLabel": "自然・動物・天気"}, {"id": "nature_animals-011", "word": "mountain", "meaning": "山", "category": "nature_animals", "categoryLabel": "自然・動物・天気"}, {"id": "nature_animals-012", "word": "tree", "meaning": "木", "category": "nature_animals", "categoryLabel": "自然・動物・天気"}, {"id": "nature_animals-013", "word": "flower", "meaning": "花", "category": "nature_animals", "categoryLabel": "自然・動物・天気"}, {"id": "nature_animals-014", "word": "hot", "meaning": "暑い", "category": "nature_animals", "categoryLabel": "自然・動物・天気"}, {"id": "nature_animals-015", "word": "cold", "meaning": "寒い", "category": "nature_animals", "categoryLabel": "自然・動物・天気"}, {"id": "nature_animals-016", "word": "sunny", "meaning": "晴れの", "category": "nature_animals", "categoryLabel": "自然・動物・天気"}, {"id": "nature_animals-017", "word": "cloudy", "meaning": "くもりの", "category": "nature_animals", "categoryLabel": "自然・動物・天気"}, {"id": "nature_animals-018", "word": "rainy", "meaning": "雨の", "category": "nature_animals", "categoryLabel": "自然・動物・天気"}, {"id": "nature_animals-019", "word": "dog", "meaning": "犬", "category": "nature_animals", "categoryLabel": "自然・動物・天気"}, {"id": "nature_animals-020", "word": "cat", "meaning": "ねこ", "category": "nature_animals", "categoryLabel": "自然・動物・天気"}, {"id": "nature_animals-021", "word": "bird", "meaning": "鳥", "category": "nature_animals", "categoryLabel": "自然・動物・天気"}, {"id": "nature_animals-022", "word": "fish", "meaning": "魚", "category": "nature_animals", "categoryLabel": "自然・動物・天気"}, {"id": "nature_animals-023", "word": "rabbit", "meaning": "うさぎ", "category": "nature_animals", "categoryLabel": "自然・動物・天気"}, {"id": "nature_animals-024", "word": "bear", "meaning": "くま", "category": "nature_animals", "categoryLabel": "自然・動物・天気"}, {"id": "nature_animals-025", "word": "horse", "meaning": "馬", "category": "nature_animals", "categoryLabel": "自然・動物・天気"}, {"id": "nature_animals-026", "word": "cow", "meaning": "牛", "category": "nature_animals", "categoryLabel": "自然・動物・天気"}, {"id": "nature_animals-027", "word": "monkey", "meaning": "さる", "category": "nature_animals", "categoryLabel": "自然・動物・天気"}, {"id": "nature_animals-028", "word": "elephant", "meaning": "ぞう", "category": "nature_animals", "categoryLabel": "自然・動物・天気"}, {"id": "nature_animals-029", "word": "zoo", "meaning": "動物園", "category": "nature_animals", "categoryLabel": "自然・動物・天気"}, {"id": "nature_animals-030", "word": "pet", "meaning": "ペット", "category": "nature_animals", "categoryLabel": "自然・動物・天気"}, {"id": "actions_hobbies-001", "word": "play", "meaning": "遊ぶ", "category": "actions_hobbies", "categoryLabel": "動作・趣味・ようす"}, {"id": "actions_hobbies-002", "word": "run", "meaning": "走る", "category": "actions_hobbies", "categoryLabel": "動作・趣味・ようす"}, {"id": "actions_hobbies-003", "word": "walk", "meaning": "歩く", "category": "actions_hobbies", "categoryLabel": "動作・趣味・ようす"}, {"id": "actions_hobbies-004", "word": "jump", "meaning": "とぶ", "category": "actions_hobbies", "categoryLabel": "動作・趣味・ようす"}, {"id": "actions_hobbies-005", "word": "swim", "meaning": "泳ぐ", "category": "actions_hobbies", "categoryLabel": "動作・趣味・ようす"}, {"id": "actions_hobbies-006", "word": "dance", "meaning": "おどる", "category": "actions_hobbies", "categoryLabel": "動作・趣味・ようす"}, {"id": "actions_hobbies-007", "word": "sing", "meaning": "歌う", "category": "actions_hobbies", "categoryLabel": "動作・趣味・ようす"}, {"id": "actions_hobbies-008", "word": "draw", "meaning": "絵をかく", "category": "actions_hobbies", "categoryLabel": "動作・趣味・ようす"}, {"id": "actions_hobbies-009", "word": "read", "meaning": "読む", "category": "actions_hobbies", "categoryLabel": "動作・趣味・ようす"}, {"id": "actions_hobbies-010", "word": "write", "meaning": "書く", "category": "actions_hobbies", "categoryLabel": "動作・趣味・ようす"}, {"id": "actions_hobbies-011", "word": "watch", "meaning": "見る", "category": "actions_hobbies", "categoryLabel": "動作・趣味・ようす"}, {"id": "actions_hobbies-012", "word": "listen", "meaning": "聞く", "category": "actions_hobbies", "categoryLabel": "動作・趣味・ようす"}, {"id": "actions_hobbies-013", "word": "talk", "meaning": "話す", "category": "actions_hobbies", "categoryLabel": "動作・趣味・ようす"}, {"id": "actions_hobbies-014", "word": "give", "meaning": "あげる", "category": "actions_hobbies", "categoryLabel": "動作・趣味・ようす"}, {"id": "actions_hobbies-015", "word": "take", "meaning": "取る", "category": "actions_hobbies", "categoryLabel": "動作・趣味・ようす"}, {"id": "actions_hobbies-016", "word": "come", "meaning": "来る", "category": "actions_hobbies", "categoryLabel": "動作・趣味・ようす"}, {"id": "actions_hobbies-017", "word": "go", "meaning": "行く", "category": "actions_hobbies", "categoryLabel": "動作・趣味・ようす"}, {"id": "actions_hobbies-018", "word": "help", "meaning": "手伝う", "category": "actions_hobbies", "categoryLabel": "動作・趣味・ようす"}, {"id": "actions_hobbies-019", "word": "open", "meaning": "開ける", "category": "actions_hobbies", "categoryLabel": "動作・趣味・ようす"}, {"id": "actions_hobbies-020", "word": "close", "meaning": "閉める", "category": "actions_hobbies", "categoryLabel": "動作・趣味・ようす"}, {"id": "actions_hobbies-021", "word": "study", "meaning": "勉強する", "category": "actions_hobbies", "categoryLabel": "動作・趣味・ようす"}, {"id": "actions_hobbies-022", "word": "make", "meaning": "作る", "category": "actions_hobbies", "categoryLabel": "動作・趣味・ようす"}, {"id": "actions_hobbies-023", "word": "ride", "meaning": "乗る", "category": "actions_hobbies", "categoryLabel": "動作・趣味・ようす"}, {"id": "actions_hobbies-024", "word": "eat", "meaning": "食べる", "category": "actions_hobbies", "categoryLabel": "動作・趣味・ようす"}, {"id": "actions_hobbies-025", "word": "drink", "meaning": "飲む", "category": "actions_hobbies", "categoryLabel": "動作・趣味・ようす"}, {"id": "actions_hobbies-026", "word": "buy", "meaning": "買う", "category": "actions_hobbies", "categoryLabel": "動作・趣味・ようす"}, {"id": "actions_hobbies-027", "word": "beautiful", "meaning": "美しい", "category": "actions_hobbies", "categoryLabel": "動作・趣味・ようす"}, {"id": "actions_hobbies-028", "word": "cute", "meaning": "かわいい", "category": "actions_hobbies", "categoryLabel": "動作・趣味・ようす"}, {"id": "actions_hobbies-029", "word": "big", "meaning": "大きい", "category": "actions_hobbies", "categoryLabel": "動作・趣味・ようす"}, {"id": "actions_hobbies-030", "word": "small", "meaning": "小さい", "category": "actions_hobbies", "categoryLabel": "動作・趣味・ようす"}];
+
+    var selectedCategoryId = categories[0].id;
+    var currentWordList = [];
+    var currentCardIndex = 0;
+    var quizCount = 0;
+    var score = 0;
+    var totalQuestions = 10;
+    var currentQuestion = null;
+    var currentChoices = [];
+    var askedQuestionIds = [];
+
+    function byId(id) {
+      return document.getElementById(id);
+    }
+
+    function showScreen(name) {
+      byId("homeScreen").className = "hidden";
+      byId("cardScreen").className = "hidden";
+      byId("quizScreen").className = "hidden";
+      byId(name).className = "";
+    }
+
+    function goHome() {
+      showScreen("homeScreen");
+    }
+
+    function getWordsByCategory(categoryId) {
+      var list = [];
+      var i;
+      for (i = 0; i < words.length; i++) {
+        if (words[i].category === categoryId) {
+          list.push(words[i]);
+        }
+      }
+      return list;
+    }
+
+    function shuffle(array) {
+      var copied = array.slice();
+      var i, j, temp;
+      for (i = copied.length - 1; i > 0; i--) {
+        j = Math.floor(Math.random() * (i + 1));
+        temp = copied[i];
+        copied[i] = copied[j];
+        copied[j] = temp;
+      }
+      return copied;
+    }
+
+    function speakWordText(wordText) {
+      if (!window.speechSynthesis) {
+        return;
+      }
+
+      var synth = window.speechSynthesis;
+      synth.cancel();
+
+      function pickVoice() {
+        var voices = synth.getVoices();
+
+        var preferred =
+          voices.find(function(v) { return v.lang === "en-US" && /Samantha/i.test(v.name); }) ||
+          voices.find(function(v) { return v.lang === "en-US"; }) ||
+          voices.find(function(v) { return /^en-/i.test(v.lang); }) ||
+          null;
+
+        return preferred;
+      }
+
+      function speakOnce() {
+        var voice = pickVoice();
+
+        var utterance1 = new SpeechSynthesisUtterance(wordText);
+        utterance1.rate = 0.6;
+        utterance1.pitch = 1.0;
+        utterance1.lang = "en-US";
+        if (voice) {
+          utterance1.voice = voice;
+          utterance1.lang = voice.lang;
+        }
+
+        var utterance2 = new SpeechSynthesisUtterance(wordText);
+        utterance2.rate = 0.6;
+        utterance2.pitch = 1.0;
+        utterance2.lang = "en-US";
+        if (voice) {
+          utterance2.voice = voice;
+          utterance2.lang = voice.lang;
+        }
+
+        synth.speak(utterance1);
+
+        utterance1.onend = function() {
+          setTimeout(function() {
+            synth.speak(utterance2);
+          }, 300);
+        };
+      }
+
+      var voicesNow = synth.getVoices();
+      if (voicesNow.length > 0) {
+        speakOnce();
+      } else {
+        synth.onvoiceschanged = function() {
+          speakOnce();
+          synth.onvoiceschanged = null;
+        };
+      }
+    }
+
+    function renderHomeCategories() {
+      var box = byId("homeCategories");
+      var i, btn, count;
+      box.innerHTML = "";
+      for (i = 0; i < categories.length; i++) {
+        count = categories[i].words.length;
+        btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "category-btn";
+        btn.setAttribute("data-id", categories[i].id);
+        btn.innerHTML = "<strong>" + categories[i].label + "</strong><br><span class='small'>" + count + "語</span>";
+        btn.onclick = makeCategorySelectHandler(categories[i].id);
+        box.appendChild(btn);
+      }
+      updateSelectedCategoryUI();
+    }
+
+    function makeCategorySelectHandler(categoryId) {
+      return function() {
+        selectedCategoryId = categoryId;
+        updateSelectedCategoryUI();
+      };
+    }
+
+    function updateSelectedCategoryUI() {
+      var buttons = byId("homeCategories").getElementsByTagName("button");
+      var i, id;
+      for (i = 0; i < buttons.length; i++) {
+        id = buttons[i].getAttribute("data-id");
+        if (id === selectedCategoryId) {
+          buttons[i].style.background = "#4f8ef7";
+          buttons[i].style.color = "white";
+        } else {
+          buttons[i].style.background = "#eef3ff";
+          buttons[i].style.color = "#111";
+        }
+      }
+    }
+
+    function startSelectedCategoryCard() {
+      currentWordList = getWordsByCategory(selectedCategoryId);
+      currentCardIndex = 0;
+      renderCard();
+      showScreen("cardScreen");
+    }
+
+    function renderCard() {
+      var current = currentWordList[currentCardIndex];
+      byId("cardCategory").textContent = current.categoryLabel;
+      byId("cardWord").textContent = current.word;
+      byId("cardMeaning").textContent = current.meaning;
+      byId("cardCounter").textContent = (currentCardIndex + 1) + " / " + currentWordList.length;
+    }
+
+    function speakCurrentWord() {
+      var current = currentWordList[currentCardIndex];
+      speakWordText(current.word);
+    }
+
+    function nextCard() {
+      currentCardIndex = currentCardIndex + 1;
+      if (currentCardIndex >= currentWordList.length) {
+        currentCardIndex = 0;
+      }
+      renderCard();
+    }
+
+    function startSelectedCategoryQuiz() {
+      currentWordList = getWordsByCategory(selectedCategoryId);
+      showScreen("quizScreen");
+      startQuiz();
+    }
+
+    function startQuiz() {
+      quizCount = 0;
+      score = 0;
+      askedQuestionIds = [];
+      byId("quizArea").className = "";
+      byId("quizResultArea").className = "hidden";
+      nextQuiz();
+    }
+
+    function restartQuiz() {
+      startQuiz();
+    }
+
+    function getUnusedQuestionPool() {
+      var pool = [];
+      var i, used;
+      for (i = 0; i < currentWordList.length; i++) {
+        used = false;
+        if (askedQuestionIds.indexOf(currentWordList[i].id) !== -1) {
+          used = true;
+        }
+        if (!used) {
+          pool.push(currentWordList[i]);
+        }
+      }
+      return pool;
+    }
+
+    function nextQuiz() {
+      var wrongPool, wrongChoices, pool, i;
+
+      if (quizCount >= totalQuestions) {
+        showQuizResult();
+        return;
+      }
+
+      pool = getUnusedQuestionPool();
+      if (pool.length === 0) {
+        askedQuestionIds = [];
+        pool = currentWordList.slice();
+      }
+
+      quizCount = quizCount + 1;
+      currentQuestion = pool[Math.floor(Math.random() * pool.length)];
+      askedQuestionIds.push(currentQuestion.id);
+
+      wrongPool = [];
+      for (i = 0; i < currentWordList.length; i++) {
+        if (currentWordList[i].meaning !== currentQuestion.meaning) {
+          wrongPool.push(currentWordList[i]);
+        }
+      }
+
+      wrongChoices = shuffle(wrongPool).slice(0, 3);
+      currentChoices = shuffle([currentQuestion].concat(wrongChoices));
+      renderQuiz();
+    }
+
+    function renderQuiz() {
+      var i, btn;
+      byId("quizCategory").textContent = currentQuestion.categoryLabel;
+      byId("quizCount").textContent = quizCount + " / " + totalQuestions;
+      byId("quizWord").textContent = currentQuestion.word;
+      byId("quizChoices").innerHTML = "";
+
+      for (i = 0; i < currentChoices.length; i++) {
+        btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "choice-btn";
+        btn.textContent = currentChoices[i].meaning;
+        btn.setAttribute("data-meaning", currentChoices[i].meaning);
+        btn.onclick = makeAnswerHandler(btn, currentChoices[i]);
+        byId("quizChoices").appendChild(btn);
+      }
+    }
+
+    function speakQuizWord() {
+      if (!currentQuestion) {
+        return;
+      }
+      speakWordText(currentQuestion.word);
+    }
+
+    function makeAnswerHandler(button, choice) {
+      return function() {
+        selectAnswer(button, choice);
+      };
+    }
+
+    function selectAnswer(button, choice) {
+      var buttons = byId("quizChoices").getElementsByTagName("button");
+      var i;
+
+      for (i = 0; i < buttons.length; i++) {
+        buttons[i].disabled = true;
+      }
+
+      if (choice.meaning === currentQuestion.meaning) {
+        button.className = "choice-btn correct";
+        score = score + 1;
+      } else {
+        button.className = "choice-btn wrong";
+        for (i = 0; i < buttons.length; i++) {
+          if (buttons[i].getAttribute("data-meaning") === currentQuestion.meaning) {
+            buttons[i].className = "choice-btn correct";
+          }
+        }
+      }
+
+      setTimeout(function() {
+        nextQuiz();
+      }, 1000);
+    }
+
+    function showQuizResult() {
+      byId("quizArea").className = "hidden";
+      byId("quizResultArea").className = "";
+      byId("quizScore").textContent = score + " / " + totalQuestions + " せいかい！";
+    }
+
+    byId("totalInfo").textContent = "ぜんぶで " + words.length + "語";
+    renderHomeCategories();
+    goHome();
+  </script>
+</body>
+</html>
